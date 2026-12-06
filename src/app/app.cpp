@@ -15,6 +15,10 @@
 #include "app/vkeys.h"
 #include "core/fileio.h"
 #include "core/png.h"
+#include <string>
+
+using std::string;
+//using std::wstring; unsure if needed
 
 const wchar_t* kAppTitle = L"Super Mario All-Stars";
 const char* kAppVersion = "1.1.1";
@@ -36,7 +40,7 @@ void logf(const char* fmt, ...) {
   fflush(g_log);
 }
 
-std::string narrow(const std::wstring& w) { return narrowUtf8(w); }
+string narrow(const std::wstring& w) { return narrowUtf8(w); }
 
 bool readAll(const std::wstring& path, std::vector<uint8_t>& out) { return readFile(path, out, 16u << 20); }
 
@@ -45,22 +49,28 @@ bool writeAll(const std::wstring& path, const void* d, size_t n) { return writeF
 static uint32_t crc32(const uint8_t* d, size_t n) {
   static uint32_t table[256];
   static bool init = false;
+		uint32_t i = 0;
+		uint32_t v = 0;
+		uint32_t c = 0;
+		int k = 0;
+		size_t g = 0;
   if (!init) {
-    for (uint32_t i = 0; i < 256; i++) {
-      uint32_t v = i;
-      for (int k = 0; k < 8; k++) v = (v & 1) ? 0xedb88320u ^ (v >> 1) : v >> 1;
+    for (i = 0; i < 256; i++) {
+      v = i;
+      for (k = 0; k < 8; k++) v = (v & 1) ? 0xedb88320u ^ (v >> 1) : v >> 1;
       table[i] = v;
     }
     init = true;
   }
-  uint32_t c = 0xffffffffu;
-  for (size_t i = 0; i < n; i++) c = table[(c ^ d[i]) & 0xff] ^ (c >> 8);
+  c = 0xffffffffu;
+  for (g = 0; g < n; g++) c = table[(c ^ d[g]) & 0xff] ^ (c >> 8);
   return ~c;
 }
 
 // Validate that the data is the Super Mario All-Stars ROM (headered or not).
 bool isSmasRom(const std::vector<uint8_t>& d, bool* exact) {
-  size_t off = (d.size() & 0x3ff) == 0x200 ? 0x200 : 0;
+  size_t off = 0;
+		off = (d.size() & 0x3ff) == 0x200 ? 0x200 : 0;
   if (d.size() < off + 0x8000) return false;
   const uint8_t* h = d.data() + off + 0x7fc0;
   if (memcmp(h, kExpectedTitle, strlen(kExpectedTitle)) != 0) return false;
@@ -71,7 +81,7 @@ bool isSmasRom(const std::vector<uint8_t>& d, bool* exact) {
 bool App::loadRom() {
   std::wstring path;
   // remembered location
-  std::string rp;
+  string rp = "";
   if (readText(pathJoin(exeDir, L"rompath.txt"), rp)) {
     while (!rp.empty() && (rp.back() == '\n' || rp.back() == '\r')) rp.pop_back();
     std::wstring w = widenUtf8(rp);
@@ -118,7 +128,7 @@ void App::applyMsu(std::vector<uint8_t>& rom) {
   msuBase.clear();
   if (cfg.msuPack.empty()) return;
   MsuPack pk;
-  std::string err;
+  string err = "";
   std::vector<uint8_t> patch;
   if (findMsuPack(msuDir, cfg.msuPack, pk, &err)) {
     if (!readFile(pk.patch, patch, 16u << 20)) {
@@ -165,7 +175,7 @@ void App::checkForUpdate(bool manual) {
   }
 #endif
   if (!manual && !cfg.checkUpdates) return;
-  const std::string today = timeText("%Y-%m-%d");
+  const string today = timeText("%Y-%m-%d");
   if (!manual && cfg.updateCheckedOn == today) {
     applyUpdateTag(cfg.updateLatest);  // (checked today already)
     return;
@@ -191,7 +201,7 @@ void App::updateTick() {
     updateStarted = true;
     checkForUpdate(false);
   }
-  std::string tag;
+  string tag = "";
   if (!updater.poll(&tag)) return;
   const bool manual = updateManual;
   if (!tag.empty()) {
@@ -233,6 +243,7 @@ void App::pollRom(double dt) {
 // All-Stars menu to the game's save files, out of sight (see
 // SmasGame::requestTitle), as a new run for achievements.
 void App::launchGame(GameId g) {
+	int i = 0;
   pendingSave = -1;  // (a save waiting for a co-op turn's end: not into another game)
   if (!snes) {
 #ifdef _WIN32
@@ -245,7 +256,7 @@ void App::launchGame(GameId g) {
   reloadForMsu();  // (a pack chosen in a game: in use from this start)
   if (!snes) return;
   playing = g;
-  for (int i = 0; i < Launcher::kCards; i++)
+  for (i = 0; i < Launcher::kCards; i++)
     if (Launcher::cardGame(i) == g) cfg.lastGame = i;
   launcher.selectGame(g);
   launcher.stopSound();
@@ -506,9 +517,11 @@ void App::applyConfig() {
 
 // Decide the widescreen margin and the destination rectangle.
 void App::computeLayout(IRect* dest, int* extOut, int* srcW) {
-  int W = video.width(), H = video.height();
-  double par = cfg.pixelAspectCrt ? 8.0 / 7.0 : 1.0;
-  double target;
+  int W = 0;
+  double par = 0;
+  double target = 0;
+		W = video.width(), H = video.height();
+		par = cfg.pixelAspectCrt ? 8.0 / 7.0 : 1.0;
   switch (cfg.aspect) {
     case kAspect4x3: target = 0; break;
     case kAspect16x10: target = 16.0 / 10.0; break;
